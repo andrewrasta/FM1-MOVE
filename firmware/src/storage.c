@@ -72,6 +72,21 @@ static uint32_t st_crc32(const void *p, uint32_t n) { return st_crc32_more(0, p,
 
 static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
+#if BOARD_SMK37
+#if FM1MOVE
+    if (obj >= OBJ_FMP0)
+        return 0xD6000u + (obj - OBJ_FMP0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+#endif
+    if (obj == OBJ_SETTINGS)
+        return 0x9D000u + copy * ST_SECTOR;
+    if (obj == OBJ_AUTOSAVE)
+        return 0x9F000u + copy * ST_SECTOR;
+    if (obj == OBJ_FM6BANK)
+        return 0xA1000u + copy * ST_SECTOR;
+    if (obj >= OBJ_UPRESET0 && obj < OBJ_AUTOSAVE)
+        return 0xA3000u + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+    return 0xA7000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+#else
 #if FM1MOVE
     if (obj >= OBJ_FMP0)
         return FMP_FLASH_BASE + (obj - OBJ_FMP0) * 2u * ST_SECTOR + copy * ST_SECTOR;
@@ -85,7 +100,35 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
     if (obj >= OBJ_UPRESET0 && obj < OBJ_AUTOSAVE)
         return 0xDC000u + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
     return 0x97000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+#endif
 }
+
+#if BOARD_SMK37
+static int st_stock_tagged(void)
+{
+    static const uint8_t TAG[8] = {'u', 's', 'r', 'd', 'a', 't', 'a', 0};
+    uint8_t t[8];
+    uint32_t i;
+    if (st_read(FL_STOCKTAG_OFF, t, 8))
+        return 0;
+    for (i = 0; i < 8u; i++)
+        if (t[i] != TAG[i])
+            return 0;
+    return 1;
+}
+static int st_stock_release(void)
+{
+    if (!st_stock_tagged())
+        return 0;
+    st_erase(FL_STOCKTAG_LO);
+    return 1;
+}
+static void st_stock_touch(uint32_t off)
+{
+    if (off >= FL_SMP_LO && off < FL_SMP_HI)
+        st_stock_release();
+}
+#endif
 
 static uint8_t st_buf[ST_PAYLOAD_MAX] __attribute__((aligned(4)));
 

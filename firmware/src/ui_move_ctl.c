@@ -1188,6 +1188,14 @@ static void ui_input(void)
 }
 
 /* -------------------------------------------------------------- the LEDs --- */
+#if BOARD_SMK37
+static void ctl_led_init(void) {}
+static void ctl_led(uint8_t *nl, uint32_t id, int on)
+{
+    if (id < 32u && on)
+        nl[id] = 1;
+}
+#else
 static uint8_t ctl_led_pos[41];
 static void ctl_led_init(void)
 {
@@ -1206,11 +1214,16 @@ static void ctl_led(uint8_t *nl, uint32_t id, int on)
     if (q != 0xFF && on)
         nl[q >> 3] |= (uint8_t)(1u << (q & 7u));
 }
+#endif
 static const uint8_t SC_BTN[SC_COUNT] = {B_HOME, B_SCL, B_SEQ, B_ARP, B_SAVE, B_GLO, B_EDIT, B_FX, B_HOME, B_HOME};
 
 static void ui_leds(void)
 {
+#if BOARD_SMK37
+    uint8_t nl[32] = {0}, dl[32] = {0};
+#else
     uint8_t nl[FM1_NCOL] = {0}, dl[FM1_NCOL] = {0};
+#endif
     uint32_t k, c, keys = 0, dim = 0, beat;
     static uint8_t ready;
     if (!ready) {
@@ -1288,6 +1301,21 @@ static void ui_leds(void)
                 dim |= 1u << k;
         }
     }
+#if BOARD_SMK37
+    (void)dl;
+    for (c = 0; c < 32u; c++)
+        fm1_led[c] = nl[c];
+    for (k = 0; k < 16u; k++) {
+        uint32_t wk = key_of_white(k);
+        if ((keys >> wk) & 1u)
+            padled_set(k, 40, 220, 255);
+        else if ((dim >> wk) & 1u)
+            padled_set(k, 16, 48, 70);
+        else
+            padled_set(k, 0, 0, 0);
+    }
+    padled_flush();
+#else
     for (k = 0; k < 27u; k++) {
         ctl_led(nl, 14u + k, (int)((keys >> k) & 1u));
         ctl_led(dl, 14u + k, (int)((dim >> k) & 1u));
@@ -1298,6 +1326,7 @@ static void ui_leds(void)
         fm1_led_bg[c] = 0;
     }
     fm1_led_bg_ns = LIGHTS_NS[lights_lvl % LIGHTS_N];
+#endif
 }
 
 /* -------------------------------------------------------- the view model --- */

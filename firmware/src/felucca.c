@@ -6,13 +6,23 @@
 #include "fm1_sys.h"
 #include "fm1_irq.h"
 #include "fm1_guard.h"
+#if BOARD_SMK37
+#define SMK_BIG __attribute__((section(".pool")))
+#include "smk_input.h"
+#else
 #include "fm1_input.h"
+#endif
 #include "fm1_timer.h"
 #include "fm1_audio.h"
+#if !BOARD_SMK37
 #include "fm1_adc.h"
+#endif
 #include "fm1_lcd_hw.h"
 #include "felucca_tables.h"
 
+#ifndef FM1MOVE
+#define FM1MOVE 1
+#endif
 #include "libc.c"
 #include "lcd.c"
 #include "gfx.c"
@@ -30,7 +40,11 @@
 #define FELUCCA_OTA_DRYRUN 0     /* 1 = stage, ask "success", then undo: no record, no reset */
 #endif
 #ifndef FELUCCA_ID
+#if BOARD_SMK37
+#define FELUCCA_ID SMK_ID_DEFAULT   /* the model's package identity: SMK-37 Pro_900, SMK-37 Elite_900, MKE-P37_900 */
+#else
 #define FELUCCA_ID "FM-1_900"    /* package identity (build.py: the .fwsc marker string) */
+#endif
 #endif
 #ifndef FELUCCA_CDC
 #define FELUCCA_CDC 1            /* USB CDC-ACM serial console */
@@ -43,7 +57,11 @@
 #endif
 #include "usb.c"
 #ifndef FELUCCA_UART
+#if BOARD_SMK37
+#define FELUCCA_UART 0           /* SMK-37 Pro: PA10 is row 6 of the key scan (no TRS MIDI jack) */
+#else
 #define FELUCCA_UART 1           /* TRS MIDI IN on UART1 (3.5 mm jack) */
+#endif
 #endif
 #if FELUCCA_UART
 #include "midi_uart.c"
@@ -105,10 +123,17 @@ static void audio_silence(void)                 /* IRQs off: the DMA would loop 
 }
 /* a sector erase with the audio silenced inside the same interrupts-off window (silenced before it, the
  * audio interrupt could render a fresh half that the DMA then loops for the whole erase: a buzz) */
+#if BOARD_SMK37
+static void st_stock_touch(uint32_t off);        /* storage.c: clears the stock USRFLASH marker before we write there */
+#endif
 static int fl_erase4k_quiet(uint32_t off, uint32_t *took)
 {
-    uint32_t f = irq_save();
+    uint32_t f;
     int rc;
+#if BOARD_SMK37
+    st_stock_touch(off);
+#endif
+    f = irq_save();
     audio_silence();
     rc = FL_FAR(fl_erase4k_ram)(off, took);
     irq_restore(f);
@@ -117,7 +142,11 @@ static int fl_erase4k_quiet(uint32_t off, uint32_t *took)
 static int st_erase(uint32_t off)
 {
     uint32_t took;
+#if BOARD_SMK37
+    if (!FL_STORE_OK(off, 0x1000u) && !FL_STOCKTAG_OK(off, 0x1000u))
+#else
     if (!FL_STORE_OK(off, 0x1000u))
+#endif
         return -8;
     return fl_erase4k_quiet(off, &took);
 }
@@ -133,7 +162,11 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 #include "project.c"
 #if FELUCCA_OTA
 static uint8_t recovery_active;
+#if BOARD_SMK37
+#define OTA_IDENTITY (recovery_active ? SMK_ID_RECOVERY : FELUCCA_ID)
+#else
 #define OTA_IDENTITY (recovery_active ? "FM-1_000" : FELUCCA_ID)
+#endif
 #include "ota.c"
 static void recovery_poll(void);
 static uint32_t ota_now_ms(void) { return fm1_ms; }
@@ -166,6 +199,11 @@ static void ota_show(uint32_t step, int32_t code)
     draw_text_box(0, 92, 240, &FONT_S, "UPDATE", C_WHITE, 1);
     if (step < 9u) {
         draw_text_box(0, 124, 240, &FONT_S, STEP[step < 6u ? step : 0], C_HI, 1);
+#if BOARD_SMK37
+        /* The loader runs in 48 KB of SRAM without the LCD: leave the screen saying what happens next */
+        if (step == 5u)
+            draw_text_box(0, 152, 240, &FONT_S, "UPDATING...", C_GRAY, 1);
+#endif
         return;
     }
     if (code == 1)

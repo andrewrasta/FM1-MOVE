@@ -193,6 +193,7 @@ static int32_t text_w(const felucca_font_t *f, const char *s)
     return w;
 }
 
+#if !FM1MOVE
 /* one-shot: text in a box, cleared to black, blitted */
 static void draw_text_box(uint32_t x, uint32_t y, uint32_t w, const felucca_font_t *f, const char *s,
                           uint16_t c, int align)
@@ -207,4 +208,5 @@ static void draw_text_box(uint32_t x, uint32_t y, uint32_t w, const felucca_font
     cv_blit(x, y);
     lcd_sync();                     /* one-shots (boot, crash, UBOOT, update) finish here */
 }
+#endif
 #endif

@@ -11,7 +11,11 @@
 /* FM1 Move: eight tracks, each of a kind (synth, drums, MIDI out), no fixed roles. FM1MOVE=0 builds SLOOP's
  * four-track layout (three synth parts, the drum track 4) for SLOOP's UI and its tests. */
 #ifndef FM1MOVE
+#if BOARD_SMK37
+#define FM1MOVE 1
+#else
 #define FM1MOVE 0
+#endif
 #endif
 #if FM1MOVE
 #define FMP_NPROJ 2u             /* FM1M project slots 0..1 (3 chunks each: room for the clips); the autosave is slot 2 */
